@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Klassen Chat</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    body { font-family:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif; background:#f0f2f5; height:100vh; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+
+    /* LOGIN */
+    #auth-screen { position:fixed; inset:0; background:#f0f2f5; display:flex; align-items:center; justify-content:center; z-index:100; }
+    .login-box { background:#fff; border-radius:12px; padding:40px 36px 36px; width:340px; box-shadow:0 2px 16px rgba(0,0,0,.08); display:flex; flex-direction:column; align-items:center; }
+    .login-logo { width:64px; height:64px; background:#25d366; border-radius:50%; display:flex; align-items:center; justify-content:center; margin-bottom:18px; }
+    .login-logo svg { width:34px; height:34px; fill:#fff; }
+    .login-title { font-size:20px; font-weight:700; color:#111; margin-bottom:4px; }
+    .login-sub { font-size:13px; color:#667781; margin-bottom:28px; text-align:center; }
+    .login-box input { width:100%; border:1.5px solid #e9edef; border-radius:8px; padding:11px 14px; font-size:14px; color:#111; outline:none; margin-bottom:12px; background:#f0f2f5; transition:border-color .2s; font-family:inherit; }
+    .login-box input:focus { border-color:#25d366; background:#fff; }
+    .login-btn { width:100%; padding:12px; background:#25d366; color:#fff; border:none; border-radius:8px; font-size:15px; font-weight:600; cursor:pointer; margin-top:4px; transition:background .2s; font-family:inherit; }
+    .login-btn:hover { background:#20bd5a; }
+    .login-error { color:#f15c6d; font-size:13px; margin-top:10px; text-align:center; display:none; }
+
+    /* APP SHELL */
+    #app { display:none; width:100vw; height:100vh; flex-direction:row; background:#fff; position:relative; overflow:hidden; }
+
+    /* SIDEBAR */
+    #sidebar { position:absolute; left:0; top:0; bottom:0; width:260px; background:#fff; border-right:1px solid #e9edef; display:flex; flex-direction:column; z-index:50; transform:translateX(-100%); transition:transform .25s ease; }
+    #sidebar.open { transform:translateX(0); box-shadow:4px 0 20px rgba(0,0,0,.12); }
+    .sb-header { background:#075e54; height:56px; display:flex; align-items:center; padding:0 16px; gap:10px; flex-shrink:0; }
+    .sb-title { font-size:16px; font-weight:600; color:#fff; flex:1; }
+    .sb-user { font-size:12px; color:rgba(255,255,255,.7); }
+    .sb-list { flex:1; overflow-y:auto; padding:8px 0; }
+    .sb-item { display:flex; align-items:center; gap:12px; padding:12px 16px; cursor:pointer; transition:background .15s; border-left:3px solid transparent; }
+    .sb-item:hover { background:#f0f2f5; }
+    .sb-item.active { background:#e8f5e9; border-left-color:#25d366; }
+    .sb-icon { width:42px; height:42px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; flex-shrink:0; }
+    .sb-icon.class-icon { background:#25d366; }
+    .sb-icon.ai-icon { background:#128c7e; }
+    .sb-item-info { flex:1; min-width:0; }
+    .sb-item-name { font-size:15px; font-weight:600; color:#111; }
+    .sb-item-sub { font-size:12px; color:#667781; margin-top:1px; }
+    .sb-close { background:transparent; border:none; cursor:pointer; padding:6px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+    .sb-close svg { width:20px; height:20px; fill:rgba(255,255,255,.85); }
+    .sb-close:hover { background:rgba(255,255,255,.12); }
+
+    /* OVERLAY */
+    #sb-overlay { display:none; position:fixed; inset:0; background:rgba(0,0,0,.3); z-index:49; }
+    #sb-overlay.show { display:block; }
+
+    /* MAIN */
+    #main { flex:1; display:flex; flex-direction:column; width:100%; }
+
+    /* HEADER */
+    .header { background:#075e54; height:56px; display:flex; align-items:center; padding:0 16px; gap:12px; flex-shrink:0; user-select:none; }
+    .h-menu { background:transparent; border:none; cursor:pointer; padding:6px; border-radius:50%; display:flex; align-items:center; justify-content:center; transition:background .15s; flex-shrink:0; }
+    .h-menu:hover { background:rgba(255,255,255,.12); }
+    .h-menu svg { width:22px; height:22px; fill:rgba(255,255,255,.9); }
+    .h-av { width:38px; height:38px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:700; color:#fff; flex-shrink:0; }
+    .h-av.class-av { background:#128c7e; font-size:17px; text-transform:uppercase; }
+    .h-av.ai-av { background:#1a6b5e; }
+    .h-info { flex:1; }
+    .h-name { font-size:16px; font-weight:600; color:#fff; }
+    .h-status { font-size:12px; color:rgba(255,255,255,.7); }
+    .h-out { background:transparent; border:none; cursor:pointer; padding:6px; border-radius:50%; display:flex; align-items:center; justify-content:center; transition:background .15s; }
+    .h-out:hover { background:rgba(255,255,255,.12); }
+    .h-out svg { width:20px; height:20px; fill:rgba(255,255,255,.85); }
+
+    /* PANELS */
+    .chat-panel { display:none; flex:1; flex-direction:column; overflow:hidden; }
+    .chat-panel.active { display:flex; }
+
+    /* CHAT BG */
+    .chat-bg { flex:1; overflow-y:auto; overflow-x:hidden; padding:10px 16px 6px; display:flex; flex-direction:column; gap:2px; background-color:#efeae2; background-image:url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23d9d9d9' fill-opacity='0.3'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
+    .chat-bg::-webkit-scrollbar { width:6px; }
+    .chat-bg::-webkit-scrollbar-thumb { background:rgba(0,0,0,.18); border-radius:3px; }
+    .date-pill { align-self:center; background:rgba(255,255,255,.85); color:#54656f; font-size:12px; font-weight:500; padding:4px 12px; border-radius:8px; margin:6px 0 4px; box-shadow:0 1px 2px rgba(0,0,0,.1); }
+
+    /* BUBBLES */
+    .msg-row { display:flex; flex-direction:column; max-width:75%; align-self:flex-start; align-items:flex-start; }
+    .msg-name { font-size:12px; font-weight:600; color:#075e54; padding:0 2px; margin-bottom:2px; }
+    .bubble { position:relative; padding:7px 10px 18px 10px; border-radius:8px; font-size:14.5px; line-height:1.45; word-break:break-word; max-width:100%; box-shadow:0 1px 1px rgba(0,0,0,.1); white-space:pre-wrap; }
+    .bubble::before { content:''; position:absolute; top:0; width:0; height:0; }
+    .own .bubble { background:#d9fdd3; border-top-left-radius:2px; }
+    .own .bubble::before { left:-8px; border-right:8px solid #d9fdd3; border-bottom:8px solid transparent; }
+    .other .bubble { background:#fff; border-top-left-radius:2px; }
+    .other .bubble::before { left:-8px; border-right:8px solid #fff; border-bottom:8px solid transparent; }
+    .msg-time { position:absolute; bottom:4px; right:8px; font-size:11px; color:#8696a0; white-space:nowrap; }
+    .msg-row + .msg-row { margin-top:1px; }
+    .bubble.deleted { color:#8696a0; font-style:italic; }
+
+    /* TYPING */
+    .typing-row { align-self:flex-start; display:none; }
+    .typing-row.show { display:flex; }
+    .typing-bub { background:#fff; border-radius:8px; border-top-left-radius:2px; padding:10px 14px; box-shadow:0 1px 1px rgba(0,0,0,.1); display:flex; gap:4px; align-items:center; }
+    .typing-bub::before { content:''; position:absolute; top:0; left:-8px; border-right:8px solid #fff; border-bottom:8px solid transparent; }
+    .typing-bub span { width:7px; height:7px; background:#b0bec5; border-radius:50%; animation:tbounce .9s infinite; display:inline-block; }
+    .typing-bub span:nth-child(2){animation-delay:.15s}
+    .typing-bub span:nth-child(3){animation-delay:.3s}
+    @keyframes tbounce{0%,60%,100%{transform:translateY(0)}30%{transform:translateY(-6px)}}
+
+    /* INPUT */
+    .input-bar { background:#f0f2f5; padding:8px 10px; display:flex; align-items:flex-end; gap:8px; flex-shrink:0; }
+    .input-wrap { flex:1; background:#fff; border-radius:22px; padding:9px 16px; display:flex; align-items:flex-end; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+    .msg-input { flex:1; border:none; outline:none; font-size:15px; color:#111; resize:none; max-height:140px; line-height:1.4; background:transparent; font-family:inherit; }
+    .msg-input::placeholder { color:#aaa; }
+    .send-btn { width:46px; height:46px; background:#25d366; border:none; border-radius:50%; cursor:pointer; display:flex; align-items:center; justify-content:center; flex-shrink:0; transition:background .15s,transform .1s; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+    .send-btn:hover { background:#20bd5a; }
+    .send-btn:active { transform:scale(.92); }
+    .send-btn:disabled { background:#b2dfdb; cursor:default; transform:none; }
+    .send-btn svg { width:22px; height:22px; fill:#fff; margin-left:2px; }
+
+    /* CONTEXT MENU */
+    #ctx-menu { position:fixed; background:#fff; border-radius:10px; box-shadow:0 4px 20px rgba(0,0,0,.18); padding:6px 0; min-width:180px; z-index:999; display:none; overflow:hidden; }
+    .ctx-item { padding:11px 18px; font-size:14px; color:#111; cursor:pointer; display:flex; align-items:center; gap:10px; transition:background .12s; }
+    .ctx-item:hover { background:#f0f2f5; }
+    .ctx-item.danger { color:#f15c6d; }
+    .ctx-item svg { width:17px; height:17px; flex-shrink:0; }
+
+    /* LOADING */
+    #loading { position:fixed; inset:0; background:#f0f2f5; display:flex; align-items:center; justify-content:center; z-index:200; flex-direction:column; gap:14px; }
+    .spin { width:38px; height:38px; border:3px solid #d9d9d9; border-top-color:#25d366; border-radius:50%; animation:spin .7s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .load-text { font-size:13px; color:#667781; }
+  </style>
+</head>
+<body>
+
+<div id="loading"><div class="spin"></div><div class="load-text">Verbinden…</div></div>
+
+<!-- AUTH -->
+<div id="auth-screen" style="display:none">
+  <div class="login-box">
+    <div class="login-logo">
+      <svg viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+    </div>
+    <div class="login-title">Klassen Chat</div>
+    <div class="login-sub">Nur für unsere Klasse 👋</div>
+    <input type="text" id="l-user" placeholder="Benutzername" autocomplete="off" onkeydown="if(event.key==='Enter')login()"/>
+    <input type="password" id="l-pass" placeholder="Passwort" onkeydown="if(event.key==='Enter')login()"/>
+    <button class="login-btn" onclick="login()">Anmelden</button>
+    <div class="login-error" id="l-err"></div>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div id="sb-overlay" onclick="closeSidebar()"></div>
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="sb-header">
+      <div class="sb-title">Chats</div>
+      <div class="sb-user" id="sb-username"></div>
+      <button class="sb-close" onclick="closeSidebar()">
+        <svg viewBox="0 0 24 24"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+      </button>
+    </div>
+    <div class="sb-list">
+      <div class="sb-item active" id="sb-class" onclick="switchChat('class')">
+        <div class="sb-icon class-icon">👥</div>
+        <div class="sb-item-info">
+          <div class="sb-item-name">Klassen Chat</div>
+          <div class="sb-item-sub">Gruppenchat</div>
+        </div>
+      </div>
+      <div class="sb-item" id="sb-ai" onclick="switchChat('ai')">
+        <div class="sb-icon ai-icon">🤖</div>
+        <div class="sb-item-info">
+          <div class="sb-item-name">ETA</div>
+          <div class="sb-item-sub">KI Assistent</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div id="main">
+    <div class="header">
+      <button class="h-menu" onclick="openSidebar()">
+        <svg viewBox="0 0 24 24"><path d="M3 18h18v-2H3v2zm0-5h18v-2H3v2zm0-7v2h18V6H3z"/></svg>
+      </button>
+      <div class="h-av class-av" id="h-av">👥</div>
+      <div class="h-info">
+        <div class="h-name" id="h-name">Klassen Chat</div>
+        <div class="h-status" id="h-status">Laden…</div>
+      </div>
+      <button class="h-out" onclick="logout()">
+        <svg viewBox="0 0 24 24"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+      </button>
+    </div>
+
+    <!-- Klassen Chat -->
+    <div class="chat-panel active" id="panel-class">
+      <div class="chat-bg" id="chat-class"></div>
+      <div class="input-bar">
+        <div class="input-wrap">
+          <textarea class="msg-input" id="msg-class" rows="1" placeholder="Nachricht" onkeydown="onKey(event,'class')" oninput="grow(this)"></textarea>
+        </div>
+        <button class="send-btn" onclick="sendClass()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ETA Chat -->
+    <div class="chat-panel" id="panel-ai">
+      <div class="chat-bg" id="chat-ai"></div>
+      <div class="input-bar">
+        <div class="input-wrap">
+          <textarea class="msg-input" id="msg-ai" rows="1" placeholder="Frag ETA etwas…" onkeydown="onKey(event,'ai')" oninput="grow(this)"></textarea>
+        </div>
+        <button class="send-btn" id="ai-send-btn" onclick="sendAI()">
+          <svg viewBox="0 0 24 24"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Context Menu -->
+<div id="ctx-menu">
+  <div class="ctx-item danger" id="ctx-delete-self" onclick="ctxDeleteSelf()">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+    Nachricht löschen
+  </div>
+  <div class="ctx-item danger" id="ctx-delete-admin" onclick="ctxDeleteAdmin()" style="display:none">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm5 11H7v-2h10v2z"/></svg>
+    Komplett entfernen (Admin)
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getDatabase, ref, push, onValue, set, get, onDisconnect, remove, query, orderByChild }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+const db = getDatabase(initializeApp({
+  apiKey:"AIzaSyC9Z-nQChvZLPYp_k3Ssi5G1_ZXxMaSr-c",
+  authDomain:"klassen-messanger.firebaseapp.com",
+  databaseURL:"https://klassen-messanger-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId:"klassen-messanger",
+  storageBucket:"klassen-messanger.firebasestorage.app",
+  messagingSenderId:"998943720501",
+  appId:"1:998943720501:web:5a7cddcbd1b6e5ccf0dd7c"
+}));
+
+const ANTHROPIC_KEY = "sk-ant-api03-INSERT-YOUR-KEY-HERE";
+
+let me=null, iAm=false, presRef=null, lastDate=null;
+let currentChat='class';
+let aiWaiting=false;
+
+async function sha256(s){
+  const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s));
+  return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+
+// ── AUTO LOGIN ──
+(async()=>{
+  const saved=localStorage.getItem('kc_user');
+  if(saved){
+    const snap=await get(ref(db,`users/${saved}`));
+    if(snap.exists()){
+      me=saved; iAm=!!snap.val().isAdmin; enter(); return;
+    } else { localStorage.removeItem('kc_user'); }
+  }
+  document.getElementById("loading").style.display="none";
+  document.getElementById("auth-screen").style.display="flex";
+})();
+
+window.login=async()=>{
+  const user=document.getElementById("l-user").value.trim().toLowerCase().replace(/\s+/g,"_");
+  const pass=document.getElementById("l-pass").value;
+  const err=document.getElementById("l-err");
+  err.style.display="none";
+  if(!user||!pass){err.textContent="Bitte alle Felder ausfüllen.";err.style.display="block";return;}
+  const snap=await get(ref(db,`users/${user}`));
+  if(!snap.exists()){err.textContent="Benutzer nicht gefunden.";err.style.display="block";return;}
+  const data=snap.val();
+  if(data.password!==await sha256(pass)){err.textContent="Falsches Passwort.";err.style.display="block";return;}
+  me=user; iAm=!!data.isAdmin;
+  localStorage.setItem('kc_user',user);
+  enter();
+};
+
+function enter(){
+  document.getElementById("loading").style.display="none";
+  document.getElementById("auth-screen").style.display="none";
+  document.getElementById("app").style.display="flex";
+  document.getElementById("sb-username").textContent=me;
+
+  presRef=ref(db,`presence/${me}`);
+  set(presRef,{u:me});
+  onDisconnect(presRef).remove();
+
+  onValue(ref(db,"presence"),s=>{
+    if(currentChat!=='class') return;
+    const n=s.exists()?Object.keys(s.val()).length:0;
+    document.getElementById("h-status").textContent=n===1?"1 online":`${n} online`;
+  });
+
+  // Listen class messages
+  onValue(ref(db,"messages"),snap=>{
+    const box=document.getElementById("chat-class");
+    box.innerHTML=""; lastDate=null;
+    if(!snap.exists())return;
+    snap.forEach(c=>renderClassMsg(c.val(),c.key));
+    box.scrollTop=box.scrollHeight;
+  });
+
+  // Load AI chat history from Firebase
+  loadAIHistory();
+}
+
+window.logout=()=>{
+  if(presRef)remove(presRef);
+  localStorage.removeItem('kc_user');
+  me=null;iAm=false;lastDate=null;aiWaiting=false;
+  document.getElementById("chat-class").innerHTML="";
+  document.getElementById("chat-ai").innerHTML="";
+  document.getElementById("app").style.display="none";
+  document.getElementById("auth-screen").style.display="flex";
+  document.getElementById("l-pass").value="";
+};
+
+// ── SIDEBAR ──
+window.openSidebar=()=>{
+  document.getElementById("sidebar").classList.add("open");
+  document.getElementById("sb-overlay").classList.add("show");
+};
+window.closeSidebar=()=>{
+  document.getElementById("sidebar").classList.remove("open");
+  document.getElementById("sb-overlay").classList.remove("show");
+};
+window.switchChat=(type)=>{
+  currentChat=type;
+  document.getElementById("panel-class").classList.toggle("active",type==='class');
+  document.getElementById("panel-ai").classList.toggle("active",type==='ai');
+  document.getElementById("sb-class").classList.toggle("active",type==='class');
+  document.getElementById("sb-ai").classList.toggle("active",type==='ai');
+  const av=document.getElementById("h-av");
+  const hname=document.getElementById("h-name");
+  const hstatus=document.getElementById("h-status");
+  if(type==='class'){
+    av.textContent="👥"; av.className="h-av class-av";
+    hname.textContent="Klassen Chat";
+    hstatus.textContent="Gruppenchat";
+  } else {
+    av.textContent="🤖"; av.className="h-av ai-av";
+    hname.textContent="ETA";
+    hstatus.textContent="KI Assistent";
+    document.getElementById("chat-ai").scrollTop=9999;
+  }
+  closeSidebar();
+};
+
+// ── CLASS CHAT ──
+function renderClassMsg(msg,msgKey){
+  const box=document.getElementById("chat-class");
+  const d=new Date(msg.ts);
+  const ds=d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
+  if(ds!==lastDate){
+    lastDate=ds;
+    const pill=document.createElement("div");
+    pill.className="date-pill"; pill.textContent=ds;
+    box.appendChild(pill);
+  }
+  if(msg.type==="sys"){return;}
+  const isDeleted=msg.type==="deleted";
+  const own=msg.sender===me;
+  const row=document.createElement("div");
+  row.className="msg-row "+(own?"own":"other");
+  if(!own){
+    const nm=document.createElement("div");
+    nm.className="msg-name"; nm.textContent=msg.sender||"";
+    row.appendChild(nm);
+  }
+  const bub=document.createElement("div");
+  bub.className="bubble"+(isDeleted?" deleted":"");
+  bub.textContent=isDeleted?"🚫 Nachricht wurde gelöscht":msg.text;
+  if((own||iAm)&&!isDeleted){
+    bub.addEventListener("contextmenu",e=>showCtx(e,msgKey,msg.sender));
+  }
+  const t=document.createElement("span"); t.className="msg-time";
+  t.textContent=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  bub.appendChild(t); row.appendChild(bub); box.appendChild(row);
+}
+
+window.sendClass=async()=>{
+  const inp=document.getElementById("msg-class");
+  const text=inp.value.trim();
+  if(!text)return;
+  inp.value=""; inp.style.height="auto";
+  if(iAm&&text.startsWith("/")){await cmd(text);return;}
+  await push(ref(db,"messages"),{sender:me,text,ts:Date.now(),type:"chat"});
+  document.getElementById("chat-class").scrollTop=9999;
+};
+
+// ── ETA AI CHAT ──
+async function loadAIHistory(){
+  const box=document.getElementById("chat-ai");
+  box.innerHTML="";
+  const snap=await get(ref(db,`ai_chats/${me}`));
+  if(!snap.exists()){
+    const pill=document.createElement("div");
+    pill.className="date-pill"; pill.textContent="Heute";
+    box.appendChild(pill);
+    return;
+  }
+  let lastAIDate=null;
+  snap.forEach(child=>{
+    const msg=child.val();
+    const d=new Date(msg.ts);
+    const ds=d.toLocaleDateString("de-DE",{weekday:"long",day:"numeric",month:"long"});
+    if(ds!==lastAIDate){
+      lastAIDate=ds;
+      const pill=document.createElement("div");
+      pill.className="date-pill"; pill.textContent=ds;
+      box.appendChild(pill);
+    }
+    addAIBubble(msg.text, msg.role, d, false);
+  });
+  box.scrollTop=box.scrollHeight;
+}
+
+function addAIBubble(text, role, date, save=true){
+  const box=document.getElementById("chat-ai");
+  const d=date||new Date();
+  const row=document.createElement("div");
+  row.className="msg-row "+(role==="user"?"own":"other");
+  if(role==="assistant"){
+    const nm=document.createElement("div");
+    nm.className="msg-name"; nm.textContent="ETA";
+    row.appendChild(nm);
+  }
+  const bub=document.createElement("div"); bub.className="bubble";
+  bub.textContent=text;
+  const t=document.createElement("span"); t.className="msg-time";
+  t.textContent=d.toLocaleTimeString("de-DE",{hour:"2-digit",minute:"2-digit"});
+  bub.appendChild(t); row.appendChild(bub); box.appendChild(row);
+  box.scrollTop=box.scrollHeight;
+
+  if(save && me){
+    push(ref(db,`ai_chats/${me}`),{role,text,ts:Date.now()});
+  }
+}
+
+function showTyping(show){
+  const box=document.getElementById("chat-ai");
+  let el=document.getElementById("typing-ind");
+  if(show){
+    if(!el){
+      el=document.createElement("div");
+      el.id="typing-ind"; el.className="typing-row show";
+      el.innerHTML='<div class="typing-bub"><span></span><span></span><span></span></div>';
+      box.appendChild(el);
+    }
+    box.scrollTop=box.scrollHeight;
+  } else {
+    if(el)el.remove();
+  }
+}
+
+window.sendAI=async()=>{
+  if(aiWaiting)return;
+  const inp=document.getElementById("msg-ai");
+  const text=inp.value.trim();
+  if(!text)return;
+  inp.value=""; inp.style.height="auto";
+
+  addAIBubble(text,"user");
+  aiWaiting=true;
+  document.getElementById("ai-send-btn").disabled=true;
+  showTyping(true);
+
+  // Build history from Firebase for context
+  let messages=[];
+  const snap=await get(ref(db,`ai_chats/${me}`));
+  if(snap.exists()){
+    snap.forEach(c=>{
+      const v=c.val();
+      messages.push({role:v.role,content:v.text});
+    });
+  }
+  // Add current message (already pushed to Firebase by addAIBubble above)
+  // But we want to send to API — last item already added, so just use messages array
+  // (the last item was just saved, so it's already in messages if we re-read, but we pass directly)
+  // Actually addAIBubble saves it, so messages already includes it via the snap above minus latest
+  // Let's just append:
+  if(!messages.length || messages[messages.length-1].content!==text){
+    messages.push({role:"user",content:text});
+  }
+
+  try {
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "x-api-key": ANTHROPIC_KEY,
+        "anthropic-version":"2023-06-01",
+        "anthropic-dangerous-allow-browser":"true"
+      },
+      body:JSON.stringify({
+        model:"claude-haiku-4-5-20251001",
+        max_tokens:1024,
+        system:"Du bist ETA, ein hilfreicher KI Assistent für eine Schulklasse. Antworte immer auf Deutsch, sei freundlich und hilfreich. Halte Antworten kurz und verständlich.",
+        messages: messages.slice(-20)
+      })
+    });
+    const data=await res.json();
+    showTyping(false);
+    const reply=data?.content?.[0]?.text||"Keine Antwort erhalten.";
+    addAIBubble(reply,"assistant");
+  } catch(e){
+    showTyping(false);
+    addAIBubble("⚠ Verbindungsfehler. Bitte versuche es erneut.","assistant");
+  }
+
+  aiWaiting=false;
+  document.getElementById("ai-send-btn").disabled=false;
+};
+
+// ── CONTEXT MENU ──
+let ctxMsgKey=null, ctxMsgSender=null;
+function closeCtx(){ document.getElementById("ctx-menu").style.display="none"; ctxMsgKey=null; ctxMsgSender=null; }
+document.addEventListener("click",closeCtx);
+document.addEventListener("contextmenu",e=>{ if(!e.target.closest("#ctx-menu"))closeCtx(); });
+
+function showCtx(e,msgKey,msgSender){
+  e.preventDefault(); e.stopPropagation();
+  const canDelete=msgSender===me||iAm;
+  if(!canDelete)return;
+  ctxMsgKey=msgKey; ctxMsgSender=msgSender;
+  document.getElementById("ctx-delete-self").style.display="flex";
+  document.getElementById("ctx-delete-admin").style.display=iAm?"flex":"none";
+  const menu=document.getElementById("ctx-menu");
+  menu.style.display="block";
+  menu.style.left=e.clientX+"px"; menu.style.top=e.clientY+"px";
+  const r=menu.getBoundingClientRect();
+  if(r.right>window.innerWidth) menu.style.left=(e.clientX-r.width)+"px";
+  if(r.bottom>window.innerHeight) menu.style.top=(e.clientY-r.height)+"px";
+}
+window.ctxDeleteSelf=async()=>{
+  if(!ctxMsgKey)return;
+  await set(ref(db,`messages/${ctxMsgKey}`),{type:"deleted",ts:Date.now(),sender:ctxMsgSender});
+  closeCtx();
+};
+window.ctxDeleteAdmin=async()=>{
+  if(!ctxMsgKey||!iAm)return;
+  await remove(ref(db,`messages/${ctxMsgKey}`));
+  closeCtx();
+};
+
+// ── ADMIN COMMANDS ──
+async function cmd(text){
+  const p=text.match(/^\/(\w+)(?:\s+"([^"]+)")?(?:\s+"([^"]+)")?$/);
+  const reply=async(msg)=>{ alert(msg); };
+  if(!p){await reply('⚠ Falsches Format. Beispiel: /adduser "name" "passwort"');return;}
+  const[,c,a1,a2]=p;
+  const target=(a1||"").toLowerCase().replace(/\s+/g,"_");
+  if(c==="adduser"){
+    if(!a1||!a2){await reply('⚠ /adduser "name" "passwort"');return;}
+    const ex=await get(ref(db,`users/${target}`));
+    if(ex.exists()){await reply(`⚠ "${target}" existiert bereits.`);return;}
+    await set(ref(db,`users/${target}`),{password:await sha256(a2),isAdmin:false});
+    await reply(`✓ Account "${target}" erstellt.`);
+  }else if(c==="makeadmin"){
+    if(!a1){await reply('⚠ /makeadmin "name"');return;}
+    const ex=await get(ref(db,`users/${target}`));
+    if(!ex.exists()){await reply(`⚠ "${target}" nicht gefunden.`);return;}
+    await set(ref(db,`users/${target}/isAdmin`),true);
+    await reply(`✓ "${target}" ist jetzt Admin.`);
+  }else if(c==="removeuser"){
+    if(!a1){await reply('⚠ /removeuser "name"');return;}
+    const ex=await get(ref(db,`users/${target}`));
+    if(!ex.exists()){await reply(`⚠ "${target}" nicht gefunden.`);return;}
+    await remove(ref(db,`users/${target}`));
+    await reply(`✓ Account "${target}" gelöscht.`);
+  }else if(c==="deletemessage"){
+    if(!a1){await reply('⚠ /deletemessage "nachrichtentext"');return;}
+    const msgsSnap=await get(ref(db,"messages"));
+    let found=false;
+    if(msgsSnap.exists()){
+      msgsSnap.forEach(child=>{
+        const v=child.val();
+        if(!found&&v.type==="chat"&&v.text===a1){
+          remove(ref(db,`messages/${child.key}`));
+          found=true;
+        }
+      });
+    }
+    await reply(found?`✓ Nachricht komplett gelöscht.`:`⚠ Nachricht nicht gefunden.`);
+  }else{
+    await reply(`⚠ Unbekannter Befehl: /${c}`);
+  }
+}
+
+window.onKey=(e,chat)=>{
+  if(e.key==="Enter"&&!e.shiftKey){
+    e.preventDefault();
+    if(chat==='class') sendClass(); else sendAI();
+  }
+};
+window.grow=el=>{el.style.height="auto";el.style.height=Math.min(el.scrollHeight,140)+"px";};
+</script>
+</body>
+</html>
